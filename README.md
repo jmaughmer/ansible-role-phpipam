@@ -17,7 +17,7 @@ Features:
 
 ## Requirements
 
-- Ansible core 2.16 or newer. RHEL 8 targets need ansible-core 2.16 on the controller, because 2.17+ no longer supports EL8's Python 3.6, which is where the dnf bindings live. 2.16 is end-of-life upstream, so keep it in a separate, pinned environment for EL8 hosts.
+- Ansible core 2.16 or newer. RHEL 8 targets need ansible-core 2.16 on the controller, running under the platform Python 3.6: 2.17+ dropped 3.6, and EL8 ships the dnf and SELinux Python bindings only for 3.6 — the `python3.11`/`python3.12` AppStream userspace has no `libselinux`, `libsemanage` or `policycoreutils` modules. On a 2.17+ controller an EL8 guest converges the MariaDB, TLS and PHP phases (the MariaDB role installs the `python3.<minor>-PyMySQL`/`python3.<minor>-cryptography` builds matching the interpreter), but every `seboolean`/`sefcontext`/`seport` task fails to import its library. 2.16 is end-of-life upstream, so keep it in a separate, pinned environment for EL8 hosts.
 - Roles and collections from `requirements.yml`: `jmaughmer.mariadb` and `jmaughmer.apache` (pinned to commits, so a push to their branches can't change a deployment), `ansible.posix`, `community.general`, `ansible.mysql` (the new home of `community.mysql`'s modules) and `community.crypto`.
 - Managed hosts need the AppStream repositories (PHP 8.2 module stream on EL8/9, the default PHP on EL10, which the Apache role selects) and either internet access to GitHub for the release tarball or a copy of it on the controller (`phpipam_archive_src`).
 
@@ -283,7 +283,7 @@ itself. `LAB_TEMPLATE_EL9`/`LAB_TEMPLATE_EL10` pick each box's template (`templa
 
 ```bash
 molecule test                                   # EL9 + EL10
-LAB_TEMPLATE_EL9=template-alma8 molecule test   # exercise the EL8 interpreter path too
+LAB_TEMPLATE_EL9=template-alma8 molecule test   # EL8; stops at the first SELinux task on a 2.17+ controller
 ```
 
 The VMIDs come from `LAB_VMID_0/1` and default to the pinned 9240–9241 band, so a plain
@@ -303,10 +303,11 @@ Not covered by the scenario: the supplied-certificate paths with vaulted test ke
 the served-certificate and expected-failure checks (the removed `provided` scenarios);
 `phpipam_tls_source: apache`; remote MariaDB deployments (`phpipam_manage_mariadb: false`);
 live Kea API config lookup (`phpipam_kea_config_source: api`); non-root `phpipam_base_path`;
-in-place version upgrades; and the EL8-on-ansible-core-2.16 pin (the removed `el8` scenario;
-the EL8 guest itself is still one `LAB_TEMPLATE_EL9=template-alma8` away). FIPS mode and Red
-Hat Satellite repositories remain uncovered: they need hosts with FIPS enabled or a Satellite
-registration.
+in-place version upgrades; and the EL8-on-ansible-core-2.16 pin (the removed `el8` scenario),
+which is the configuration EL8 actually supports (see Requirements). The `LAB_TEMPLATE_EL9=template-alma8`
+variant on the lab's current controller proves out the MariaDB, TLS and PHP phases and stops at the
+first SELinux task. FIPS mode and Red Hat Satellite repositories remain uncovered: they need hosts
+with FIPS enabled or a Satellite registration.
 
 ## Main variables
 
