@@ -13,7 +13,7 @@ Features:
 - Kea DHCP integration (see below): an API app for the Kea role's reservation sync, a shared Kea reservation database on the same MariaDB, and phpIPAM's built-in Kea DHCP page.
 - Scheduled jobs as sandboxed systemd timers (ping check, discovery, optional DNS resolve and offline cleanup), and a nightly database backup taken by a read-only account and optionally encrypted to a certificate.
 - SELinux labels and booleans, a fapolicyd trust file for the phpIPAM tree, and FIPS-friendly defaults.
-- Molecule tests on the Proxmox test lab's VMs (EL9 and EL10, SELinux enforcing, firewalld running).
+- Molecule tests on the Proxmox test lab's VMs (EL9 and EL10, SELinux enforcing).
 
 ## Requirements
 
@@ -257,7 +257,7 @@ Sessions are stored in the database (`phpipam_session_storage`), so nothing depe
 
 Tests run on the Proxmox test lab. `molecule test` converges two real KVM VMs cloned from the
 lab's fleet onto its isolated labnet network — EL9 and EL10 side by side, SELinux enforcing and
-firewalld running — then checks idempotence and verifies the deployment the way production
+firewalld managed when present — then checks idempotence and verifies the deployment the way production
 would notice:
 
 - the login page, redirects and blocked paths;
