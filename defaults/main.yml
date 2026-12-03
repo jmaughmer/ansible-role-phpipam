@@ -291,6 +291,9 @@ phpipam_extra_packages: []
 
 # Dedicated PHP-FPM pool. Each child needs roughly 40-80 MB.
 phpipam_fpm_socket: /run/php-fpm/phpipam.sock
+# Web server user granted ACL access to the socket (usually the Apache user).
+# A string or a list.
+phpipam_fpm_acl_users: apache
 phpipam_fpm_pm: dynamic
 phpipam_fpm_max_children: "{{ [[(ansible_facts['memtotal_mb'] | default(2048) | int) // 160, 8] | max, 50] | min }}"
 phpipam_fpm_start_servers: 4

@@ -73,6 +73,7 @@
           ansible.builtin.shell:
             cmd: >-
               set -o pipefail;
+              umask 077;
               mysqldump --single-transaction --triggers --no-tablespaces {{ phpipam_db_name | quote }}
               | gzip {{ __phpipam_backup_encrypt_cmd }}
               > {{ (phpipam_backup_dir ~ '/pre-upgrade-' ~ (__phpipam_db_status.stdout | from_json).db ~ __phpipam_backup_ext) | quote }}
@@ -123,7 +124,7 @@
       loop_control:
         label: "{{ item.key }}"
       register: __phpipam_settings_result
-      changed_when: __phpipam_settings_result.rowcount | sum > 0
+      changed_when: (__phpipam_settings_result.rowcount | default([0])) | sum > 0
 
     - name: Manage API applications
       ansible.mysql.mysql_query:
@@ -143,7 +144,7 @@
       loop_control:
         label: "{{ item.app_id }}"
       register: __phpipam_api_result
-      changed_when: __phpipam_api_result.rowcount | sum > 0
+      changed_when: (__phpipam_api_result.rowcount | default([0])) | sum > 0
       no_log: true
 
 # The backup user logs in over the socket as itself (unix_socket), with

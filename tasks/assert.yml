@@ -10,36 +10,56 @@
 - name: Check required secrets
   ansible.builtin.assert:
     that:
+      - phpipam_db_password is string
       - phpipam_db_password | length >= 15
+      - phpipam_db_password is search('[A-Z]')
+      - phpipam_db_password is search('[a-z]')
+      - phpipam_db_password is search('[0-9]')
+      - phpipam_db_password is search('[^A-Za-z0-9\s]')
+      - phpipam_admin_password is string
       - phpipam_admin_password | length >= 8
     fail_msg: >-
-      Set phpipam_db_password (15+ characters with upper and lower case, a digit
-      and a special character, as the MariaDB role's password policy requires) and
-      phpipam_admin_password (8+ characters).
+      Set phpipam_db_password (a string of 15+ characters with upper and lower case, a digit
+      and a special character, as the MariaDB role's simple_password_check requires) and
+      phpipam_admin_password (a string of 8+ characters).
     quiet: true
 
 - name: Check the release can be verified
   ansible.builtin.assert:
-    that: >-
-      phpipam_archive_checksum | length > 0 or phpipam_archive_allow_unverified | bool
+    that:
+      - phpipam_archive_checksum | length > 0 or phpipam_archive_allow_unverified | bool
+      - phpipam_archive_checksum | length == 0 or phpipam_archive_checksum is match('^[a-z0-9]+:[0-9a-fA-F]+$')
     fail_msg: >-
-      No checksum is known for phpIPAM {{ phpipam_version }}. Set phpipam_archive_checksum
-      ("sha256:..." from the release's SHA256.txt or the asset digest on GitHub), or
-      phpipam_archive_allow_unverified: true to install it unchecked.
+      No valid checksum for phpIPAM {{ phpipam_version }}. Set phpipam_archive_checksum to
+      "<algorithm>:<hex>" ("sha256:..." from the release's SHA256.txt or the asset digest on
+      GitHub), or phpipam_archive_allow_unverified: true to install a version with no known
+      checksum unchecked.
     quiet: true
 
-- name: Check database settings
+- name: Check database host settings
   ansible.builtin.assert:
     that:
       - not (phpipam_manage_mariadb | bool) or __phpipam_db_local | bool
       - not (phpipam_kea_hosts_db_enabled | bool) or __phpipam_db_local | bool
-      - phpipam_db_name is match('^[A-Za-z0-9_]+$')
-      - phpipam_kea_hosts_db_name is match('^[A-Za-z0-9_]+$')
-      - phpipam_db_tmptable_engine in ['MEMORY', 'InnoDB']
     fail_msg: >-
       phpipam_manage_mariadb and phpipam_kea_hosts_db_enabled need phpipam_db_host
       "localhost" (the database on this host). For a remote database, create the
       database and user with the MariaDB role on the database server.
+    quiet: true
+
+- name: Check database names, privileges and engine
+  ansible.builtin.assert:
+    that:
+      - phpipam_db_name is match('^[A-Za-z0-9_]+$')
+      - phpipam_kea_hosts_db_name is match('^[A-Za-z0-9_]+$')
+      - phpipam_db_tmptable_engine in ['MEMORY', 'InnoDB']
+      - phpipam_db_privileges is string
+      - phpipam_db_privileges is match('^[A-Za-z]+([, ]+[A-Za-z]+)*$')
+    fail_msg: >-
+      phpipam_db_name and phpipam_kea_hosts_db_name may only contain letters, digits and
+      underscores; phpipam_db_tmptable_engine is "MEMORY" or "InnoDB"; phpipam_db_privileges
+      is a string of comma-separated MariaDB privileges, e.g.
+      "SELECT,INSERT,UPDATE,DELETE,CREATE TEMPORARY TABLES,LOCK TABLES,ALTER,INDEX".
     quiet: true
 
 - name: Check the certificate source
@@ -94,6 +114,7 @@
 - name: Check API applications
   ansible.builtin.assert:
     that:
+      - item.app_id is defined
       - item.app_id is match('^[A-Za-z0-9_-]{3,32}$')
       - item.security | default('ssl_token') in ['ssl_code', 'ssl_token', 'crypt', 'none']
       - item.permissions | default(1) | int in [0, 1, 2, 3]
@@ -110,14 +131,20 @@
 - name: Check Kea integration settings
   ansible.builtin.assert:
     that:
+      - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password is string
       - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password | length >= 15
+      - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password is search('[A-Z]')
+      - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password is search('[a-z]')
+      - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password is search('[0-9]')
+      - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_password is search('[^A-Za-z0-9\s]')
       - not (phpipam_kea_hosts_db_enabled | bool) or phpipam_kea_hosts_db_client_hosts | length > 0
       - phpipam_kea_config_source in ['api', 'static']
       - >-
         not (phpipam_kea_dhcp_module_enabled | bool) or phpipam_kea_config_source != 'static'
         or 'Dhcp4' in phpipam_kea_config or 'Dhcp6' in phpipam_kea_config
     fail_msg: >-
-      phpipam_kea_hosts_db_password needs 15+ characters and phpipam_kea_hosts_db_client_hosts
+      With phpipam_kea_hosts_db_enabled, phpipam_kea_hosts_db_password needs 15+ characters with
+      upper and lower case, a digit and a special character, and phpipam_kea_hosts_db_client_hosts
       the Kea servers' addresses; phpipam_kea_config_source is api or static, and static
       needs phpipam_kea_config with a Dhcp4 or Dhcp6 key.
     quiet: true

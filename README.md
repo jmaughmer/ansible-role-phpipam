@@ -7,7 +7,7 @@ Features:
 - phpIPAM from the upstream release tarball (default 1.8.3), checked against a pinned SHA-256 and unpacked into a versioned directory with an atomic symlink switch. Upgrades back up the database, run phpIPAM's upgrade queries from the command line, then switch the symlink. Old releases are pruned.
 - MariaDB and the phpIPAM database and user through the MariaDB role (AppStream packages, TLS, STIG settings). The schema is imported on first run and the built-in `Admin` password is set, so there is no web installer step. The installer and upgrader URLs are blocked.
 - Apache httpd, mod_ssl and PHP-FPM through the Apache role, with a dedicated `phpipam` PHP-FPM pool and a name-based TLS virtual host. phpIPAM's `.htaccess` rules are built into the vhost (`AllowOverride None`), and internal paths (schema, scripts, uploads, `config.php`) are never served.
-- TLS: a self-signed certificate (RSA 3072/SHA-256, renewed before it expires), a certificate you supply (PEM content or files, checked against the key), or the Apache role's certificate.
+- TLS: a self-signed certificate (RSA 3072/SHA-256, renewed before it expires), a certificate you supply (PEM content, checked against the key), or the Apache role's certificate.
 - Tuning: PHP-FPM pool sizing from host memory, PHP limits for imports and scans, opcache and realpath cache, and MariaDB settings (buffer pool, temporary table sizes, connections) handed to the MariaDB role.
 - phpIPAM settings, API applications and `config.php` options managed as variables.
 - Kea DHCP integration (see below): an API app for the Kea role's reservation sync, a shared Kea reservation database on the same MariaDB, and phpIPAM's built-in Kea DHCP page.
@@ -238,7 +238,7 @@ Sessions are stored in the database (`phpipam_session_storage`), so nothing depe
 
 ## Security
 
-**SELinux.** The release tree is web content (`httpd_sys_content_t`; also labeled when `phpipam_releases_dir` is outside `/var/www`), the three upload folders are `httpd_sys_rw_content_t`, and everything else is read-only for PHP. Booleans are only switched on when needed: `httpd_can_network_connect_db` for a remote database and `httpd_can_sendmail` when scan mails are on. Add more with `phpipam_selinux_booleans`, e.g. `httpd_can_network_connect: true` for LDAP/RADIUS login or the update check, and `httpd_can_connect_ldap: true` for LDAP only.
+**SELinux.** The release tree is web content (`httpd_sys_content_t`; also labeled when `phpipam_releases_dir` is outside `/var/www`), the two upload folders and the logo directory are `httpd_sys_rw_content_t`, and everything else is read-only for PHP. Booleans are only switched on when needed: `httpd_can_network_connect_db` for a remote database and `httpd_can_sendmail` when scan mails are on. Add more with `phpipam_selinux_booleans`, e.g. `httpd_can_network_connect: true` for LDAP/RADIUS login or the update check, and `httpd_can_connect_ldap: true` for LDAP only.
 
 **fapolicyd.** fapolicyd's default rules only let interpreters read trusted scripts, and PHP files count. The phpIPAM tarball is not an RPM, so when fapolicyd is present the role writes `/etc/fapolicyd/trust.d/phpipam` with the path, size and SHA-256 of every file under `phpipam_releases_dir`, plus `config.php` and the helper, and loads it before any PHP runs. It is recomputed every run, so upgrades and config changes stay trusted. The upload folders PHP can write to are never hashed, so a script that lands there (by a bug or an attack) doesn't become trusted on the next run. The logo folder is outside the releases, so it isn't hashed either.
 
@@ -325,7 +325,7 @@ See `defaults/main.yml` for everything, with comments.
 | `phpipam_kea_hosts_db_client_hosts` | `[]` (required with the Kea database) |
 | `phpipam_selinux_manage` / `phpipam_fapolicyd_manage` | `true` |
 
-Tags: `phpipam_dependencies`, `phpipam_install`, `phpipam_config`, `phpipam_kea`, `phpipam_security` (`phpipam_selinux`, `phpipam_fapolicyd`), `phpipam_database`, `phpipam_tls`, `phpipam_web`, `phpipam_tuning`, `phpipam_jobs`, `phpipam_service`.
+Tags: `phpipam` (all), `phpipam_assert`, `phpipam_dependencies`, `phpipam_install`, `phpipam_config`, `phpipam_kea`, `phpipam_security` (`phpipam_selinux`, `phpipam_fapolicyd`), `phpipam_database`, `phpipam_tls`, `phpipam_web`, `phpipam_tuning`, `phpipam_jobs`, `phpipam_service`.
 
 ## License
 

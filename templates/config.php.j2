@@ -1,8 +1,12 @@
 <?php
+{% macro php_str(value) -%}
+'{{ '' if value is none else (value | string | replace('\\', '\\\\') | replace("'", "\\'")) }}'
+{%- endmacro -%}
 {% macro php(value) -%}
 {%- if value is boolean -%}{{ 'true' if value else 'false' }}
+{%- elif value is none -%}{{ php_str(value) }}
 {%- elif value is number -%}{{ value }}
-{%- else -%}'{{ value | string | replace('\\', '\\\\') | replace("'", "\\'") }}'
+{%- else -%}{{ php_str(value) }}
 {%- endif -%}
 {%- endmacro -%}
 /**
@@ -14,22 +18,22 @@
 $disable_installer = {{ php(phpipam_disable_installer | bool) }};
 
 /* Database */
-$db['host'] = {{ php(phpipam_db_host) }};
-$db['user'] = {{ php(phpipam_db_user) }};
-$db['pass'] = {{ php(phpipam_db_password) }};
-$db['name'] = {{ php(phpipam_db_name) }};
+$db['host'] = {{ php_str(phpipam_db_host) }};
+$db['user'] = {{ php_str(phpipam_db_user) }};
+$db['pass'] = {{ php_str(phpipam_db_password) }};
+$db['name'] = {{ php_str(phpipam_db_name) }};
 $db['port'] = {{ phpipam_db_port | int }};
 $db['webhost'] = '';
 $db['ssl'] = {{ php(phpipam_db_tls | bool) }};
 {% if phpipam_db_tls | bool %}
-$db['ssl_ca'] = {{ php(phpipam_db_tls_ca) }};
+$db['ssl_ca'] = {{ php_str(phpipam_db_tls_ca) }};
 {%   if phpipam_db_tls_cert | length > 0 %}
-$db['ssl_cert'] = {{ php(phpipam_db_tls_cert) }};
-$db['ssl_key'] = {{ php(phpipam_db_tls_key) }};
+$db['ssl_cert'] = {{ php_str(phpipam_db_tls_cert) }};
+$db['ssl_key'] = {{ php_str(phpipam_db_tls_key) }};
 {%   endif %}
 $db['ssl_verify'] = {{ php(phpipam_db_tls_verify | bool) }};
 {% endif %}
-$db['tmptable_engine_type'] = {{ php(phpipam_db_tmptable_engine) }};
+$db['tmptable_engine_type'] = {{ php_str(phpipam_db_tmptable_engine) }};
 $db['use_cte'] = 1;
 
 /* Reverse proxy */
@@ -53,12 +57,12 @@ $api_allow_unsafe = false;
 $api_stringify_results = false;
 
 /* Sessions */
-$phpsessname = {{ php(phpipam_session_name) }};
-$cookie_samesite = {{ php(phpipam_cookie_samesite) }};
-$session_storage = {{ php(phpipam_session_storage) }};
+$phpsessname = {{ php_str(phpipam_session_name) }};
+$cookie_samesite = {{ php_str(phpipam_cookie_samesite) }};
+$session_storage = {{ php_str(phpipam_session_storage) }};
 
 if(!defined('BASE'))
-define('BASE', {{ php(phpipam_base_path) }});
+define('BASE', {{ php_str(phpipam_base_path) }});
 
 if(!defined('MCUNIQUE'))
 define('MCUNIQUE', "section");
@@ -67,10 +71,10 @@ $private_subpages = array();
 
 /* Outbound proxy */
 $proxy_enabled  = {{ php(phpipam_proxy_enabled | bool) }};
-$proxy_server   = {{ php(phpipam_proxy_server) }};
-$proxy_port     = {{ php(phpipam_proxy_port | string) }};
-$proxy_user     = {{ php(phpipam_proxy_user) }};
-$proxy_pass     = {{ php(phpipam_proxy_password) }};
+$proxy_server   = {{ php_str(phpipam_proxy_server) }};
+$proxy_port     = {{ php_str(phpipam_proxy_port) }};
+$proxy_user     = {{ php_str(phpipam_proxy_user) }};
+$proxy_pass     = {{ php_str(phpipam_proxy_password) }};
 $proxy_use_auth = {{ php(phpipam_proxy_user | length > 0) }};
 $offline_mode   = {{ php(phpipam_offline_mode | bool) }};
 
