@@ -1,11 +1,12 @@
 ---
-- name: Create the certificate directory
+- name: Create the certificate directories
   ansible.builtin.file:
-    path: "{{ phpipam_tls_cert_path | dirname }}"
+    path: "{{ item }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
+  loop: "{{ [phpipam_tls_cert_path | dirname, phpipam_tls_key_path | dirname] | unique }}"
   when: phpipam_tls_source != 'apache'
 
 - name: Install the supplied certificate
@@ -45,16 +46,24 @@
         mode: "0600"
       notify: Reload phpIPAM httpd
 
+    - name: Check whether the private key exists
+      ansible.builtin.stat:
+        path: "{{ phpipam_tls_key_path }}"
+        get_checksum: false
+      register: __phpipam_tls_key_stat
+      when: ansible_check_mode
+
     - name: Create the signing request
       community.crypto.openssl_csr_pipe:
         privatekey_path: "{{ phpipam_tls_key_path }}"
         common_name: "{{ phpipam_server_name }}"
         subject_alt_name: "{{ phpipam_tls_selfsigned_subject_alt_names }}"
         basic_constraints: ["CA:FALSE"]
-        key_usage: [digitalSignature, keyEncipherment]
+        key_usage: "{{ ['digitalSignature', 'keyEncipherment'] if phpipam_tls_selfsigned_key_type == 'RSA' else ['digitalSignature'] }}"
         extended_key_usage: [serverAuth]
       register: __phpipam_csr
       changed_when: false
+      when: not ansible_check_mode or (__phpipam_tls_key_stat.stat.exists | default(false))
 
     - name: Check whether the certificate needs renewing
       community.crypto.x509_certificate_info:
@@ -77,4 +86,5 @@
         owner: root
         group: root
         mode: "0644"
+      when: not ansible_check_mode or (__phpipam_tls_key_stat.stat.exists | default(false))
       notify: Reload phpIPAM httpd

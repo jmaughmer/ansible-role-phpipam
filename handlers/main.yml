@@ -27,3 +27,9 @@
   loop: "{{ __phpipam_jobs_enabled }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: Restart phpIPAM backup timer
+  ansible.builtin.systemd_service:
+    name: phpipam-backup.timer
+    state: restarted
+  when: phpipam_backup_enabled | bool and __phpipam_db_local | bool

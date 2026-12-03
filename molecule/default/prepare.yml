@@ -37,18 +37,23 @@
         exit 1
       changed_when: false
 
-    # The AlmaLinux cloud templates were first booted on the LAN, so they can
-    # carry a stale /etc/resolv.conf that EL9's cloud images never update
-    # (NM dns=none; cloud-init owns the file). Rewrite it from the lease.
+    # The AlmaLinux cloud templates may carry a stale LAN /etc/resolv.conf
+    # that EL9's cloud images do not overwrite. Keep a working resolver, or
+    # pick the DHCP DNS server in the default-route interface's /24 prefix.
     - name: Point resolv.conf at the labnet DNS from DHCP
       ansible.builtin.raw: |
         gw=$(ip -4 route | awk '/default via/ {print $3; exit}')
         test -n "$gw"
+        prefix=${gw%.*}
         dns=""
         for d in $(nmcli -t -f IP4.DNS device show eth0 | cut -d: -f2); do
-          [ "$d" = "$gw" ] && dns=$d
+          case "$d" in
+            "${prefix}".*) dns=$d; break ;;
+          esac
         done
-        printf 'nameserver %s\n' "${dns:-$gw}" > /etc/resolv.conf
+        if [ -n "$dns" ]; then
+          printf 'nameserver %s\n' "$dns" > /etc/resolv.conf
+        fi
       changed_when: true
 
     # Current ansible-core refuses a target whose only Python is 3.6 (RHEL 8);

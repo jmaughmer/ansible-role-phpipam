@@ -244,7 +244,7 @@ Sessions are stored in the database (`phpipam_session_storage`), so nothing depe
 
 **FIPS.** phpIPAM hashes passwords with SHA-512 crypt and encrypts API data with AES (OpenSSL), and TLS uses the system OpenSSL with the crypto policy's ciphers, so the role works on hosts in FIPS mode. The self-signed certificate is RSA 3072 with SHA-256. The fapolicyd hashes are SHA-256.
 
-**PHP.** The `phpipam` pool sets `open_basedir` (`phpipam_php_open_basedir`: the releases, `/etc/phpipam`, the logo and session directories, `/tmp`, PEAR, and the binaries phpIPAM checks for). It also turns off `allow_url_fopen` (`phpipam_php_allow_url_fopen`; phpIPAM's update check needs it), and enforces cookie-only, strict, secure, HTTP-only sessions.
+**PHP.** The `phpipam` pool sets `open_basedir` (`phpipam_php_open_basedir`: the releases, `/etc/phpipam`, the logo and session directories, `/tmp`, PEAR, and the binaries phpIPAM checks for; configured DB TLS certificate files and `phpipam_kea_config_file` are appended automatically when `phpipam_php_open_basedir` is non-empty). It also turns off `allow_url_fopen` (`phpipam_php_allow_url_fopen`; phpIPAM's update check needs it), and enforces cookie-only, strict, secure, HTTP-only sessions.
 
 **Other hardening.** The tree is owned by root, `config.php` is 0640 root:apache outside the web root, the web installer and upgrader are disabled and blocked, public IP requests on the login page are off, the API is HTTPS-only, and HSTS is sent. Security headers, `ServerTokens` and the other STIG settings come from the Apache role.
 
@@ -300,10 +300,13 @@ Lint with `yamllint .` and `ansible-lint` (configured by [`.yamllint`](.yamllint
 machine.
 
 Not covered by the scenario: the supplied-certificate paths with vaulted test keys, including
-the served-certificate and expected-failure checks (the removed `provided` scenarios); and the
-EL8-on-ansible-core-2.16 pin (the removed `el8` scenario; the EL8 guest itself is still one
-`LAB_TEMPLATE_EL9=template-alma8` away). FIPS mode and Red Hat Satellite repositories remain
-uncovered: they need hosts with FIPS enabled or a Satellite registration.
+the served-certificate and expected-failure checks (the removed `provided` scenarios);
+`phpipam_tls_source: apache`; remote MariaDB deployments (`phpipam_manage_mariadb: false`);
+live Kea API config lookup (`phpipam_kea_config_source: api`); non-root `phpipam_base_path`;
+in-place version upgrades; and the EL8-on-ansible-core-2.16 pin (the removed `el8` scenario;
+the EL8 guest itself is still one `LAB_TEMPLATE_EL9=template-alma8` away). FIPS mode and Red
+Hat Satellite repositories remain uncovered: they need hosts with FIPS enabled or a Satellite
+registration.
 
 ## Main variables
 

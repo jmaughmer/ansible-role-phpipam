@@ -328,6 +328,20 @@
         src: /etc/systemd/system/phpipam-ping-check.service
       register: job_unit
 
+    - name: Read the backup unit
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/phpipam-backup.service
+      register: backup_unit
+
+    - name: Check EL9+ systemd sandboxing directives are rendered
+      ansible.builtin.assert:
+        that:
+          - "'ProtectClock=true' in (job_unit.content | b64decode)"
+          - "'ProtectHostname=true' in (job_unit.content | b64decode)"
+          - "'ProtectClock=true' in (backup_unit.content | b64decode)"
+          - "'ProtectHostname=true' in (backup_unit.content | b64decode)"
+      when: ansible_facts['distribution_major_version'] | int >= 9
+
     - name: Copy the ping check unit with ping as its command
       ansible.builtin.copy:
         dest: /run/systemd/system/phpipam-sandbox-ping.service

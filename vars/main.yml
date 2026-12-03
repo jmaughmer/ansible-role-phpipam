@@ -85,7 +85,9 @@ __phpipam_selinux_booleans: >-
   {{ {}
      | combine({'httpd_can_network_connect_db': true} if not (__phpipam_db_local | bool) else {})
      | combine({'httpd_can_sendmail': true}
-               if (phpipam_ping_check_send_mail | bool or phpipam_discovery_check_send_mail | bool) else {})
+               if (phpipam_ping_check_send_mail | bool
+                   or phpipam_discovery_check_send_mail | bool
+                   or phpipam_removed_addresses_send_mail | bool) else {})
      | combine(phpipam_selinux_booleans) }}
 
 # Scheduled jobs with "enabled" defaulting to true.
@@ -110,3 +112,14 @@ __phpipam_backup_encrypt_cmd: >-
   {{ ('| openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -recip '
       ~ __phpipam_backup_cert ~ ' -keyopt rsa_padding_mode:oaep')
      if phpipam_backup_encrypt_cert | length > 0 else '' }}
+
+# Automatically include configured DB TLS certificates and Kea config file in
+# open_basedir unless open_basedir is explicitly disabled (empty list).
+__phpipam_php_open_basedir_extra: >-
+  {{ ([phpipam_db_tls_ca] if (phpipam_db_tls | bool and phpipam_db_tls_ca | length > 0) else [])
+     + ([phpipam_db_tls_cert] if (phpipam_db_tls | bool and phpipam_db_tls_cert | length > 0) else [])
+     + ([phpipam_db_tls_key] if (phpipam_db_tls | bool and phpipam_db_tls_key | length > 0) else [])
+     + ([phpipam_kea_config_file] if (phpipam_kea_dhcp_module_enabled | bool and phpipam_kea_config_file | length > 0) else []) }}
+__phpipam_php_open_basedir: >-
+  {{ (phpipam_php_open_basedir + __phpipam_php_open_basedir_extra) | unique
+     if phpipam_php_open_basedir | length > 0 else [] }}

@@ -1,9 +1,27 @@
 ---
+- name: Check local database socket availability in check mode
+  ansible.builtin.stat:
+    path: "{{ phpipam_db_socket }}"
+  register: __phpipam_db_socket_stat
+  when:
+    - ansible_check_mode
+    - __phpipam_db_local | bool
+
+- name: Check release and helper availability in check mode
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ __phpipam_release_dir }}/functions/version.php"
+    - "{{ __phpipam_helper }}"
+  register: __phpipam_db_check_files
+  when: ansible_check_mode
+
 # Everything here logs in as the phpIPAM user: over the socket for a local
 # database, or over TLS for a remote one. The exceptions log in as root over
 # the socket (unix_socket): the temporary grant for schema changes and the
 # backup account, both on a local database the MariaDB role manages.
 - name: Manage the phpIPAM database
+  when: not ansible_check_mode or not (__phpipam_db_local | bool) or (__phpipam_db_socket_stat.stat.exists | default(false))
   module_defaults:
     ansible.mysql.mysql_db: &phpipam_db_login
       login_user: "{{ phpipam_db_user }}"
@@ -42,14 +60,16 @@
       register: __phpipam_db_status
       changed_when: false
       check_mode: false
-      when: __phpipam_schema.query_result[0] | length > 0
+      when:
+        - __phpipam_schema.query_result[0] | length > 0
+        - not ansible_check_mode or (__phpipam_db_check_files.results | selectattr('stat.exists') | list | length) == 2
 
     - name: Work out whether the schema changes
       ansible.builtin.set_fact:
         __phpipam_schema_missing: "{{ __phpipam_schema.query_result[0] | length == 0 }}"
         __phpipam_schema_outdated: >-
           {{ __phpipam_schema.query_result[0] | length > 0
-             and not (__phpipam_db_status.stdout | from_json).current }}
+             and (__phpipam_db_status is skipped or not (__phpipam_db_status.stdout | from_json).current) }}
 
     - name: Change the schema with full rights on the phpIPAM database
       when: __phpipam_schema_missing | bool or __phpipam_schema_outdated | bool
@@ -74,10 +94,16 @@
             cmd: >-
               set -o pipefail;
               umask 077;
-              mysqldump --single-transaction --triggers --no-tablespaces {{ phpipam_db_name | quote }}
+              mysqldump --socket={{ phpipam_db_socket | quote }} --single-transaction --triggers --no-tablespaces {{ phpipam_db_name | quote }}
               | gzip {{ __phpipam_backup_encrypt_cmd }}
-              > {{ (phpipam_backup_dir ~ '/pre-upgrade-' ~ (__phpipam_db_status.stdout | from_json).db ~ __phpipam_backup_ext) | quote }}
+              > {{ __phpipam_pre_upgrade_backup | quote }}
             executable: /bin/bash
+          vars:
+            __phpipam_pre_upgrade_ver: >-
+              {{ (__phpipam_db_status.stdout | from_json).db
+                 if __phpipam_db_status.stdout is defined else 'pending' }}
+            __phpipam_pre_upgrade_backup: >-
+              {{ phpipam_backup_dir }}/pre-upgrade-{{ __phpipam_pre_upgrade_ver }}{{ __phpipam_backup_ext }}
           when:
             - __phpipam_schema_outdated | bool
             - phpipam_db_backup_before_upgrade | bool
@@ -150,7 +176,10 @@
 # The backup user logs in over the socket as itself (unix_socket), with
 # read-only rights: no password to store, and nothing it can change.
 - name: Set up the backup database account
-  when: phpipam_backup_enabled | bool and __phpipam_db_local | bool
+  when:
+    - phpipam_backup_enabled | bool
+    - __phpipam_db_local | bool
+    - not ansible_check_mode or (__phpipam_db_socket_stat.stat.exists | default(false))
   module_defaults:
     ansible.mysql.mysql_query:
       login_user: root

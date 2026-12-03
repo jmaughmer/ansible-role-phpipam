@@ -39,6 +39,7 @@
     owner: root
     group: root
     mode: "0644"
+    follow: false
   notify: Reload phpIPAM httpd
 
 - name: Install the private key
@@ -48,6 +49,7 @@
     owner: root
     group: root
     mode: "0600"
+    follow: false
   no_log: true
   diff: false
   notify: Reload phpIPAM httpd

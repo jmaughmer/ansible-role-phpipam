@@ -115,14 +115,20 @@
         path: "{{ phpipam_state_dir }}/phpipam-{{ phpipam_version }}.tgz"
         checksum_algorithm: "{{ phpipam_archive_checksum.split(':')[0] }}"
       register: __phpipam_archive_stat
-      when: phpipam_archive_src | length > 0 and phpipam_archive_checksum | length > 0
+      when:
+        - phpipam_archive_src | length > 0
+        - phpipam_archive_checksum | length > 0
+        - not ansible_check_mode
 
     - name: Check the copied release
       ansible.builtin.assert:
-        that: __phpipam_archive_stat.stat.checksum == phpipam_archive_checksum.split(':')[1]
+        that: __phpipam_archive_stat.stat.checksum == (phpipam_archive_checksum.split(':')[1] | lower)
         fail_msg: "{{ phpipam_archive_src }} does not match {{ phpipam_archive_checksum }}."
         quiet: true
-      when: phpipam_archive_src | length > 0 and phpipam_archive_checksum | length > 0
+      when:
+        - phpipam_archive_src | length > 0
+        - phpipam_archive_checksum | length > 0
+        - not ansible_check_mode
 
     - name: Unpack the release
       ansible.builtin.unarchive:
@@ -138,6 +144,7 @@
         path: "{{ __phpipam_release_dir }}/functions/version.php"
       register: __phpipam_version_file
       failed_when: not __phpipam_version_file.stat.exists
+      when: not ansible_check_mode
 
     - name: Remove the downloaded tarball
       ansible.builtin.file:
@@ -194,6 +201,7 @@
     src: "{{ phpipam_logo_dir }}"
     dest: "{{ __phpipam_release_dir }}/{{ __phpipam_logo_link }}"
     state: link
+  when: not ansible_check_mode or __phpipam_release_stat.stat.exists
 
 - name: Install the phpIPAM helper for Ansible
   ansible.builtin.copy:

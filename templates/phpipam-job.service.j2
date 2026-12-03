@@ -27,10 +27,8 @@ ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 {# EL8's systemd 239 predates these two and would warn on every load. #}
-{% if ansible_facts['systemd']['version'] | default(0) | int >= 245 %}
+{% if ansible_facts['distribution_major_version'] | int >= 9 %}
 ProtectClock=true
-{% endif %}
-{% if ansible_facts['systemd']['version'] | default(0) | int >= 242 %}
 ProtectHostname=true
 {% endif %}
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

@@ -24,3 +24,13 @@
       {{ __phpipam_releases.files | map(attribute='path') | reject('equalto', __phpipam_release_dir)
          | community.general.version_sort }}
     __phpipam_keep: "{{ [phpipam_keep_releases | int - 1, 0] | max }}"
+  register: __phpipam_pruned_releases
+
+- name: Refresh fapolicyd trust after pruning old releases  # noqa: no-handler
+  ansible.builtin.include_tasks:
+    file: fapolicyd.yml
+    apply:
+      tags: [phpipam, phpipam_install, phpipam_security, phpipam_fapolicyd]
+  when:
+    - phpipam_fapolicyd_manage | bool
+    - __phpipam_pruned_releases is changed

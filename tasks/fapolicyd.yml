@@ -54,10 +54,17 @@
         mode: "0644"
       register: __phpipam_fapolicyd_trust
 
+    - name: Check whether fapolicyd is running  # noqa: command-instead-of-module no-handler
+      ansible.builtin.command: systemctl is-active --quiet fapolicyd
+      register: __phpipam_fapolicyd_active
+      changed_when: false
+      failed_when: false
+      when: __phpipam_fapolicyd_trust is changed
+
     # Not a handler: the trust must be live before the role runs PHP below.
     - name: Load the new trust into fapolicyd  # noqa: no-handler
       ansible.builtin.command: fapolicyd-cli --update
-      when: __phpipam_fapolicyd_trust is changed
+      when:
+        - __phpipam_fapolicyd_trust is changed
+        - __phpipam_fapolicyd_active.rc | default(1) == 0
       changed_when: true
-      # fapolicyd reads trust.d on start, so there is nothing to do while stopped.
-      failed_when: false

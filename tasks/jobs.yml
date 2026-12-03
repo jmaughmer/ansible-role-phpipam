@@ -43,7 +43,9 @@
     mode: "0644"
   loop: [service, timer]
   when: phpipam_backup_enabled | bool and __phpipam_db_local | bool
-  notify: Reload systemd for phpIPAM
+  notify:
+    - Reload systemd for phpIPAM
+    - Restart phpIPAM backup timer
 
 - name: Stop disabled backup timer
   ansible.builtin.systemd_service:

@@ -83,7 +83,9 @@
     # Upload folders: no direct access, nothing executes.
     <DirectoryMatch "^{{ root | regex_escape }}/app/(admin/import-export|subnets/import-subnet)/upload(/|$)">
         Require all denied
-        SetHandler none
+        <FilesMatch "\.php$">
+            SetHandler none
+        </FilesMatch>
     </DirectoryMatch>
 
     # Uploaded logos: PNG only. css/images/logo links to phpipam_logo_dir, so
@@ -91,9 +93,11 @@
 {% for logo in [root ~ '/css/images/logo', phpipam_logo_dir] %}
     <Directory "{{ logo }}">
         Options None
-        SetHandler none
         <FilesMatch ".">
             Require all denied
+        </FilesMatch>
+        <FilesMatch "\.php$">
+            SetHandler none
         </FilesMatch>
         <FilesMatch "\.png$">
             Require all granted

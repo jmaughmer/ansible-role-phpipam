@@ -13,7 +13,7 @@
     target: "{{ phpipam_releases_dir }}(/.*)?"
     setype: httpd_sys_content_t
     state: present
-  when: not phpipam_releases_dir.startswith('/var/www/')
+  when: phpipam_releases_dir != '/var/www' and not phpipam_releases_dir.startswith('/var/www/')
   register: __phpipam_fcontext_content
 
 - name: Label the upload directories writable for PHP
@@ -31,7 +31,8 @@
     state: present
 
 - name: Restore file contexts on the phpIPAM files
-  ansible.builtin.command: "restorecon -R -v {{ phpipam_releases_dir }} {{ phpipam_config_dir }} {{ phpipam_state_dir }}"
+  ansible.builtin.command:
+    argv: "{{ ['restorecon', '-R', '-v'] + ([phpipam_releases_dir, phpipam_config_dir, phpipam_state_dir, phpipam_logo_dir] | unique) }}"
   register: __phpipam_restorecon
   changed_when: __phpipam_restorecon.stdout | length > 0
 
